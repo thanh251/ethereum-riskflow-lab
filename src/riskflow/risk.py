@@ -12,8 +12,8 @@ class RiskThresholds:
     fan_in: int = 5
     fast_forward_ratio: float = 0.60
     relay_ratio: float = 0.80
-    new_wallet_span: int = 3600
-    new_wallet_tx_count: int = 4
+    burst_span: int = 3600
+    burst_tx_count: int = 4
 
 
 def severity(score: int) -> str:
@@ -44,11 +44,11 @@ def score_node(node: NodeFeatures, thresholds: RiskThresholds | None = None) -> 
         add("FAST_FORWARD", 25, round(node.fast_forward_ratio, 3), rules.fast_forward_ratio, "Tiền thường được chuyển tiếp nhanh sau khi nhận")
     if node.in_count >= 2 and node.out_count >= 2 and node.relay_ratio >= rules.relay_ratio:
         add("RELAY_BALANCE", 17, round(node.relay_ratio, 3), rules.relay_ratio, "Giá trị vào và ra cân bằng, phù hợp vai trò chuyển tiếp")
-    if node.tx_count >= rules.new_wallet_tx_count and node.active_span <= rules.new_wallet_span:
-        add("BURST_NEW", 15, node.active_span, rules.new_wallet_span, "Hoạt động dày trong một khoảng thời gian ngắn")
+    if node.tx_count >= rules.burst_tx_count and node.active_span <= rules.burst_span:
+        add("OBSERVED_BURST", 15, node.active_span, rules.burst_span, "Hoạt động dồn dập trong cửa sổ quan sát; không xác định tuổi ví")
     if node.seed_hops is not None and node.seed_hops <= 3:
         exposure_points = {0: 40, 1: 30, 2: 20, 3: 10}[node.seed_hops]
-        add("SEED_EXPOSURE", exposure_points, node.seed_hops, 3, "Có đường đi tới seed address công khai")
+        add("SEED_EXPOSURE", exposure_points, node.seed_hops, 3, "Cách seed không quá 3 cạnh trên đồ thị không hướng; không chứng minh hướng hoặc thứ tự dòng tiền")
 
     final_score = min(100, score)
     return Alert(

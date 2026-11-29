@@ -7,6 +7,12 @@ from .models import Alert, Transfer
 
 def detection_metrics(alerts: list[Alert], truth: set[str], universe: set[str], threshold: int = 40) -> dict:
     predicted = {alert.address for alert in alerts if alert.score >= threshold}
+    return {"threshold": threshold, **classification_metrics(predicted, truth, universe)}
+
+
+def classification_metrics(predicted: set[str], truth: set[str], universe: set[str]) -> dict:
+    truth = truth & universe
+    predicted = predicted & universe
     tp = len(predicted & truth)
     fp = len(predicted - truth)
     fn = len(truth - predicted)
@@ -16,7 +22,7 @@ def detection_metrics(alerts: list[Alert], truth: set[str], universe: set[str], 
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
     fpr = fp / (fp + tn) if fp + tn else 0.0
     return {
-        "threshold": threshold,
+        "universe_count": len(universe),
         "tp": tp, "fp": fp, "fn": fn, "tn": tn,
         "precision": round(precision, 4),
         "recall": round(recall, 4),
