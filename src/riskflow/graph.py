@@ -37,7 +37,7 @@ def build_graph(
     seed_addresses: Iterable[str] = (),
     fast_window_seconds: int = 900,
 ) -> TemporalGraph:
-    ordered = sorted(transfers, key=lambda item: (item.timestamp, item.block_number, item.log_index))
+    ordered = sorted(transfers, key=lambda item: (item.timestamp, item.block_number, item.log_index, item.tx_hash))
     nodes: dict[str, NodeFeatures] = {}
     edges: dict[tuple[str, str], dict] = {}
     adjacency: dict[str, set[str]] = defaultdict(set)

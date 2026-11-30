@@ -71,6 +71,17 @@ Nếu endpoint công cộng giới hạn `eth_getLogs`, giảm `RPC_BLOCK_CHUNK`
 python -m unittest discover -s tests -v
 ```
 
+## Đánh giá nhiều seed và tái lập offline
+
+```powershell
+python scripts/evaluate_simulation.py run --calibration-seeds 101 102 --evaluation-seeds 201 202 --intensities 0 0.55 1 --agents 120 --steps 24 --output data/results/consistency-small
+python scripts/evaluate_simulation.py snapshot --csv data/results/consistency-small/006-evaluation-seed-201-a-0.0/transfers.csv --manifest data/results/consistency-small/006-evaluation-seed-201-a-0.0/manifest.json --output data/results/consistency-small/snapshot-check.json
+```
+
+Chọn thư mục/file output mới khi chạy lại; chương trình không ghi đè kết quả có sẵn. Ngưỡng amount, fan-in/out và bộ luật chỉ được chọn trên seed calibration; evaluation dùng cùng ngưỡng đã khóa. CSV, cấu hình, nhãn, checksum, phiên bản mã và kết quả từng lần/tổng hợp được lưu dưới output, không đưa vào Git. Lệnh snapshot chỉ đọc dữ liệu local, không gọi RPC. Xem [phương pháp](docs/SIMULATION_METHOD.md) và [thực nghiệm](docs/EXPERIMENTS.md).
+
+Demo ABM lưu `data/raw/abm_seed_<seed>_<config_hash>.csv` và manifest tương ứng; manifest chứa toàn bộ cấu hình. Chỉ ví có giao dịch trong graph thuộc universe đánh giá, khác tổng tác tử đã tạo. Reason code `OBSERVED_BURST` mô tả hoạt động dồn dập trong tập quan sát, không phải tuổi ví; `seed_hops` là khoảng cách không hướng. Điểm 0–100 không phải xác suất phạm pháp.
+
 ## Sepolia
 
 Phần hợp đồng dùng Hardhat 3 và Node.js 22 trở lên:
@@ -86,6 +97,8 @@ Kiểm thử local không cần RPC hoặc khóa ví Sepolia. Khi chuyển proje
 
 Trước khi deploy, đặt `SEPOLIA_RPC_URL` và `SEPOLIA_PRIVATE_KEY` trong `.env` ở thư mục gốc. Chỉ dùng ví thử nghiệm không chứa tài sản Mainnet. Sau khi deploy, dùng `python scripts/export_sepolia_scenario.py` để tạo payload replay từ artifact ABM.
 
+Replay hiện tại chỉ ghi nhận các cạnh kịch bản bằng event `ScenarioTransfer`, không chuyển MockUSDC thực giữa các ví tác tử. ScenarioRecorder mới phân biệt chưa bắt đầu / đang chạy / hoàn tất; chỉ admin được thao tác, scenarioId không được dùng lại. Bằng chứng Sepolia đã lưu thuộc phiên bản hợp đồng trước thay đổi này; không phải bằng chứng triển khai hợp đồng mới.
+
 ## Giới hạn
 
 - Một địa chỉ không tương đương một cá nhân hoặc tổ chức.
@@ -98,6 +111,7 @@ Trước khi deploy, đặt `SEPOLIA_RPC_URL` và `SEPOLIA_PRIVATE_KEY` trong `.
 
 - [Quy trình đóng góp và lịch sử Git](docs/GIT_WORKFLOW.md)
 - [Kiến trúc hệ thống](docs/ARCHITECTURE.md)
+- [Phương pháp mô phỏng và tính nhất quán](docs/SIMULATION_METHOD.md)
 - [Thiết kế thí nghiệm](docs/EXPERIMENTS.md)
 - [Hướng dẫn vận hành Sepolia](docs/SEPOLIA_RUNBOOK.md)
 - [Bằng chứng kiểm chứng Sepolia](docs/SEPOLIA_EVIDENCE.md)

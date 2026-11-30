@@ -59,7 +59,7 @@ class Alert:
     severity: str
     reasons: tuple[dict[str, Any], ...]
     observed_at: int
-    model_version: str = "rules-v1"
+    model_version: str = "rules-v2"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

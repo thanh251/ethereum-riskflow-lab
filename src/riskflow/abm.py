@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 import random
-from typing import Iterable
+import math
 
 from .models import Transfer
 
@@ -20,7 +20,7 @@ def address_for(seed: int, index: int) -> str:
 class Agent:
     address: str
     kind: str
-    balance: float
+    balance: int  # Integer micro-units; never use floating-point ledger arithmetic.
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,70 @@ class SimulationConfig:
     step_seconds: int = 300
     adaptive_intensity: float = 0.55
 
+    def __post_init__(self) -> None:
+        for name, minimum in (("agents", 2), ("steps", 1), ("step_seconds", 1), ("start_timestamp", 0)):
+            value = getattr(self, name)
+            if type(value) is not int or value < minimum:
+                raise ValueError(f"{name} must be an integer >= {minimum}")
+        if type(self.seed) is not int:
+            raise ValueError("seed must be an integer")
+        if (isinstance(self.adaptive_intensity, bool)
+                or not isinstance(self.adaptive_intensity, (int, float))
+                or not math.isfinite(self.adaptive_intensity)
+                or not 0 <= self.adaptive_intensity <= 1):
+            raise ValueError("adaptive_intensity must be finite and within [0, 1]")
+
+
+@dataclass(frozen=True)
+class TransferIntent:
+    source: str
+    target: str
+    amount_micro: int
+    timestamp: int
+    label: str
+
+
+def execute_intents(agents: list[Agent], intents: list[TransferIntent], seed: int) -> list[Transfer]:
+    """Settle by (timestamp, insertion sequence), clipping against the current ledger."""
+    ledger = {agent.address: agent for agent in agents}
+    transfers = []
+    for sequence, intent in sorted(enumerate(intents), key=lambda pair: (pair[1].timestamp, pair[0])):
+        source, target = ledger[intent.source], ledger[intent.target]
+        amount = min(intent.amount_micro, source.balance)
+        if amount <= 0 or source.address == target.address:
+            continue
+        source.balance -= amount
+        target.balance += amount
+        digest = sha256(f"{seed}:{sequence}:{source.address}:{target.address}".encode()).hexdigest()
+        transfers.append(Transfer(
+            tx_hash="0x" + digest, log_index=sequence % 8, block_number=sequence // 8,
+            timestamp=intent.timestamp, from_address=source.address, to_address=target.address,
+            amount=amount / 1_000_000, source="abm", scenario_label=intent.label,
+        ))
+    return transfers
+
+
+def labels_from_transfers(transfers: list[Transfer], addresses=()) -> dict[str, str]:
+    """Only successful scenario actions label their designated role, never all peers.
+
+    Latest successful risk action wins if a wallet has multiple roles.
+    Legitimate fan-out and incidental counterparties do not create positive labels.
+    """
+    labels = {address: "normal" for address in addresses}
+    for tx in sorted(transfers, key=lambda tx: (tx.timestamp, tx.block_number, tx.log_index, tx.tx_hash)):
+        labels.setdefault(tx.from_address, "normal")
+        labels.setdefault(tx.to_address, "normal")
+        if tx.scenario_label == "risk_fanout":
+            labels[tx.from_address] = "disperse"
+        elif tx.scenario_label == "risk_fanin":
+            labels[tx.to_address] = "consolidate"
+        elif tx.scenario_label in {"risk_relay", "risk_adaptive"}:
+            labels[tx.from_address] = tx.scenario_label.removeprefix("risk_")
+        elif tx.scenario_label in {"risk_fast_relay", "risk_fast_adaptive"}:
+            labels[tx.from_address] = tx.scenario_label.removeprefix("risk_fast_")
+            labels[tx.to_address] = "consolidate"
+    return labels
+
 
 def make_agents(config: SimulationConfig) -> list[Agent]:
     rng = random.Random(config.seed)
@@ -42,7 +106,7 @@ def make_agents(config: SimulationConfig) -> list[Agent]:
         if index < len(kinds):
             kinds[index] = kind
     return [
-        Agent(address_for(config.seed, index), kind, rng.uniform(4_000, 20_000))
+        Agent(address_for(config.seed, index), kind, round(rng.uniform(4_000, 20_000) * 1_000_000))
         for index, kind in enumerate(kinds)
     ]
 
@@ -51,36 +115,14 @@ def simulate(config: SimulationConfig | None = None) -> tuple[list[Transfer], di
     cfg = config or SimulationConfig()
     rng = random.Random(cfg.seed)
     agents = make_agents(cfg)
-    # Ground truth is assigned only when an agent actually participates in a
-    # generated risk scenario; a risky role that never acts is not a positive.
-    labels = {agent.address: "normal" for agent in agents}
     by_kind: dict[str, list[Agent]] = {kind: [] for kind in AGENT_TYPES}
     for agent in agents:
         by_kind[agent.kind].append(agent)
 
-    transfers: list[Transfer] = []
-    counter = 0
+    intents: list[TransferIntent] = []
 
     def emit(source: Agent, target: Agent, amount: float, timestamp: int, label: str) -> None:
-        nonlocal counter
-        amount = round(min(amount, max(0.0, source.balance)), 6)
-        if amount <= 0 or source.address == target.address:
-            return
-        source.balance -= amount
-        target.balance += amount
-        digest = sha256(f"{cfg.seed}:{counter}:{source.address}:{target.address}".encode()).hexdigest()
-        transfers.append(Transfer(
-            tx_hash="0x" + digest,
-            log_index=0,
-            block_number=counter // 8,
-            timestamp=timestamp,
-            from_address=source.address,
-            to_address=target.address,
-            amount=amount,
-            source="abm",
-            scenario_label=label,
-        ))
-        counter += 1
+        intents.append(TransferIntent(source.address, target.address, round(amount * 1_000_000), timestamp, label))
 
     for step in range(cfg.steps):
         ts = cfg.start_timestamp + step * cfg.step_seconds
@@ -92,11 +134,9 @@ def simulate(config: SimulationConfig | None = None) -> tuple[list[Transfer], di
                 for target in rng.sample(agents, k=min(6, len(agents))):
                     emit(agent, target, rng.uniform(15, 120), ts + rng.randrange(90), "legitimate_fanout")
             elif agent.kind == "disperse" and step % 8 == 1:
-                labels[agent.address] = "disperse"
                 for target in rng.sample(agents, k=min(9, len(agents))):
                     emit(agent, target, rng.uniform(90, 260), ts + rng.randrange(120), "risk_fanout")
             elif agent.kind == "consolidate" and step % 8 == 3:
-                labels[agent.address] = "consolidate"
                 for source in rng.sample(agents, k=min(9, len(agents))):
                     emit(source, agent, rng.uniform(70, 220), ts + rng.randrange(120), "risk_fanin")
             elif agent.kind in {"relay", "adaptive"} and rng.random() < 0.70:
@@ -112,19 +152,18 @@ def simulate(config: SimulationConfig | None = None) -> tuple[list[Transfer], di
         # Explicit fan-out -> fast relay -> fan-in patterns create controlled
         # positive examples while legitimate payment fan-out remains a hard negative.
         if step in {4, 12, 20}:
-            origins = (by_kind["disperse"] or agents)[:2]
-            relays = (by_kind["relay"] + by_kind["adaptive"] or agents)[:6]
-            sink = (by_kind["consolidate"] or agents)[step % len(by_kind["consolidate"] or agents)]
-            labels[sink.address] = "consolidate"
+            fallback = [agent for agent in agents if agent.kind != "payment"]
+            origins = (by_kind["disperse"] or fallback)[:2]
+            relays = (by_kind["relay"] + by_kind["adaptive"] or fallback)[:6]
+            sink = (by_kind["consolidate"] or fallback)[step % len(by_kind["consolidate"] or fallback)]
             for origin in origins:
-                labels[origin.address] = "disperse"
                 for relay in relays:
-                    labels[relay.address] = relay.kind if relay.kind in {"relay", "adaptive"} else "relay"
                     amount = rng.uniform(150, 310)
                     emit(origin, relay, amount, ts + rng.randrange(20), "risk_fanout")
-                    emit(relay, sink, amount * 0.985, ts + 45 + rng.randrange(20), "risk_fast_relay")
+                    emit(relay, sink, amount * 0.985, ts + 45 + rng.randrange(20), f"risk_fast_{'adaptive' if relay.kind == 'adaptive' else 'relay'}")
 
-    return sorted(transfers, key=lambda item: (item.timestamp, item.tx_hash)), labels
+    transfers = execute_intents(agents, intents, cfg.seed)
+    return transfers, labels_from_transfers(transfers, (agent.address for agent in agents))
 
 
 def risk_ground_truth(labels: dict[str, str]) -> set[str]:

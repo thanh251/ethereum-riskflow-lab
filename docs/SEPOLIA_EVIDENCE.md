@@ -1,5 +1,7 @@
 # Bằng chứng triển khai Sepolia
 
+Đây là kết quả tham chiếu của phiên bản trước thay đổi tính nhất quán mô phỏng/vòng đời ScenarioRecorder. Các địa chỉ, receipt, gas và điểm bên dưới được giữ nguyên; không phải kết quả triển khai hợp đồng mới. `ScenarioTransfer` ghi event mô tả kịch bản, không chứng minh đã chuyển MockUSDC giữa các ví tác tử. Điểm cảnh báo cũ không được dùng như kết quả đánh giá của bộ luật mới.
+
 ## Tệp kiểm chứng công khai
 
 - [Dữ liệu triển khai, receipt, gas và sự kiện](../data/results/sepolia_evidence.json)
