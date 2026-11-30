@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Ethereum RiskFlow Lab</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23152d3d'/%3E%3Cpath d='M32 8 18 32l14 8 14-8L32 8Zm0 36-14-8 14 20 14-20-14 8Z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=multi-run-1">
 </head>
 <body>
   <header>
@@ -22,6 +22,47 @@
       Điểm rủi ro dùng để ưu tiên điều tra, không phải kết luận một địa chỉ thực hiện hành vi phạm pháp.
     </section>
 
+    <section class="panel experiment-panel" aria-labelledby="experiment-title">
+      <p class="eyebrow">PHÒNG THỬ NGHIỆM</p>
+      <h2 id="experiment-title">Chạy nhiều lượt, so sánh kết quả</h2>
+      <p class="hint">Mỗi seed × cường độ là một lượt. Chọn ngưỡng trên tập calibration, sau đó đánh giá trên các seed khác.</p>
+      <div class="experiment-layout">
+        <form id="experiment-form">
+          <div class="form-grid">
+            <label>Số tác tử<input id="experiment-agents" type="number" min="2" max="1000" value="120" required></label>
+            <label>Số bước<input id="experiment-steps" type="number" min="1" max="200" value="24" required></label>
+            <label>Seed chọn ngưỡng<input id="calibration-seeds" value="101, 102" required aria-describedby="seed-help"></label>
+            <label>Seed đánh giá<input id="evaluation-seeds" value="201, 202, 203, 204, 205" required aria-describedby="seed-help"></label>
+            <label class="wide">Cường độ adaptive<input id="experiment-intensities" value="0, 0.55, 1" required></label>
+          </div>
+          <p id="seed-help" class="hint">Nhập các số cách nhau bằng dấu phẩy. Hai tập seed không được trùng. Cường độ từ 0 đến 1; đây là tham số hành vi, không phải tác tử tự học.</p>
+          <div class="experiment-actions"><button id="run-experiment" type="submit" class="primary">Chạy thí nghiệm</button><span id="run-count"></span></div>
+          <p id="experiment-status" role="status" aria-live="polite"></p>
+        </form>
+        <aside class="history-panel">
+          <label for="experiment-history">Lịch sử thí nghiệm trên máy</label>
+          <select id="experiment-history"><option value="">Chưa có thí nghiệm</option></select>
+          <p class="hint">Mỗi thí nghiệm được lưu riêng. Tải lại trang vẫn xem được kết quả cũ; không ghi đè dữ liệu demo.</p>
+          <button type="button" id="show-demo">Xem lại demo hiện tại</button>
+        </aside>
+      </div>
+    </section>
+
+    <section id="experiment-results" class="panel experiment-panel" hidden aria-labelledby="results-title">
+      <div class="panel-title"><div><p class="eyebrow">SO SÁNH TRÊN TẬP ĐÁNH GIÁ</p><h2 id="results-title">Kết quả nhiều lượt</h2></div><a id="download-report" download="riskflow-experiment.json">Tải báo cáo JSON</a></div>
+      <p id="experiment-description"></p>
+      <div class="chart-toolbar"><label>Chỉ số biểu đồ <select id="chart-metric"><option value="f1">F1</option><option value="precision">Precision</option><option value="recall">Recall</option><option value="false_positive_rate">Tỷ lệ cảnh báo nhầm (FPR)</option></select></label>
+        <div class="chart-legend"><span class="amount">Amount</span><span class="fan">Fan-in/out</span><span class="rules">Bộ luật</span></div></div>
+      <svg id="comparison-chart" viewBox="0 0 840 280" role="img" aria-label="So sánh chỉ số trung bình theo cường độ adaptive"></svg>
+      <p class="hint">Cột là trung bình trên các seed đánh giá; vạch thể hiện ± độ lệch chuẩn quần thể, giới hạn hiển thị 0–100%. FPR càng thấp càng tốt; các chỉ số còn lại càng cao càng tốt.</p>
+      <div class="table-wrap"><table><caption>Trung bình ± độ lệch chuẩn trên toàn bộ lượt đánh giá</caption><thead><tr><th>Bộ phát hiện</th><th>Precision</th><th>Recall</th><th>F1</th><th>FPR</th></tr></thead><tbody id="aggregate-metrics"></tbody></table></div>
+      <p id="experiment-conclusion" class="conclusion"></p>
+      <div class="chart-toolbar"><h3>Từng lượt mô phỏng</h3><label>Tập dữ liệu <select id="run-split"><option value="evaluation">Đánh giá</option><option value="calibration">Chọn ngưỡng</option><option value="all">Tất cả</option></select></label><label>Bộ phát hiện <select id="run-detector"><option value="rules">Bộ luật</option><option value="fan">Fan-in/out</option><option value="amount">Amount</option></select></label></div>
+      <p class="hint">Bấm “Xem graph” để xem đồ thị và cảnh báo của đúng lượt đó ở bên dưới. Graph luôn hiển thị điểm bộ luật; bảng có thể so sánh baseline khác.</p>
+      <div class="table-wrap run-table"><table><thead><tr><th>Lượt</th><th>Tập</th><th>Seed</th><th>Cường độ</th><th>Giao dịch</th><th>TP / FP / FN / TN</th><th>Precision</th><th>Recall</th><th>F1</th><th>FPR</th><th>Chi tiết</th></tr></thead><tbody id="experiment-runs"></tbody></table></div>
+    </section>
+
+    <section aria-labelledby="selected-run-title"><h2 id="selected-run-title">Demo hiện tại</h2><p id="selected-run-description" class="hint"></p></section>
     <section id="kpis" class="kpi-grid"></section>
 
     <section class="layout">
@@ -60,7 +101,8 @@
   </main>
 
   <footer>Ethereum RiskFlow Lab · Prototype for research and education</footer>
-  <script src="app.js"></script>
+  <script src="app.js?v=multi-run-1"></script>
+  <script src="experiments.js?v=multi-run-1"></script>
 </body>
 </html>
 

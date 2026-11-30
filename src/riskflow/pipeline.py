@@ -59,6 +59,7 @@ def run_abm(config: SimulationConfig | None = None, settings: Settings | None = 
     }
     write_json(csv_path.with_suffix(".manifest.json"), manifest)
     write_json(PROCESSED_DIR / "scenario.json", manifest)
+    write_json(PROCESSED_DIR / "source.json", None)
     return result
 
 

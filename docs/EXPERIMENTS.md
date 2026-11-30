@@ -33,6 +33,10 @@ Chạy nhiều giá trị `adaptive_intensity` và nhiều seed. Báo cáo preci
 
 ## E6 Bộ chạy có thể tái lập
 
+Có thể sử dụng bộ chạy này qua dashboard: nhập hai tập seed tách biệt và các cường độ, sau đó xem biểu đồ theo cường độ, bảng metrics gộp trên tập evaluation và từng lượt có nút mở graph. Lịch sử thí nghiệm lưu riêng dưới `data/results/experiments/` và tồn tại qua lần khởi động lại. Đồ thị/alert của từng lượt được tính lại từ CSV đã kiểm checksum; metrics được đối chiếu theo ngưỡng khóa trong báo cáo. Số lần chạy calibration không được đưa vào biểu đồ hoặc thống kê evaluation. Khi chuyển bộ phát hiện trong bảng, graph vẫn dùng điểm bộ luật và severity mặc định; giao diện ghi rõ ngưỡng phân loại để tránh nhầm.
+
+Mặc định UI dùng 5 seed evaluation × 3 cường độ, thay vì chỉ nhìn một demo. Đây là cấu hình khởi đầu, chưa phải kết quả mới được xác nhận trên Mainnet. Các bảng tham chiếu ở dưới vẫn thuộc lượt chạy đã ghi rõ phiên bản; không tự thay bằng kết quả hiện trên dashboard.
+
 ```powershell
 python scripts/evaluate_simulation.py run --calibration-seeds 101 102 --evaluation-seeds 201 202 --intensities 0 0.55 1 --agents 120 --steps 24 --output data/results/consistency-small
 python scripts/evaluate_simulation.py snapshot --csv data/results/consistency-small/006-evaluation-seed-201-a-0.0/transfers.csv --manifest data/results/consistency-small/006-evaluation-seed-201-a-0.0/manifest.json --output data/results/consistency-small/snapshot-check.json

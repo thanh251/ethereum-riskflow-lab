@@ -1,4 +1,5 @@
 const state = { graph: {nodes: [], edges: []}, alerts: [], metrics: {}, filter: 'all' };
+let datasetRequest = 0;
 const short = a => a ? `${a.slice(0, 7)}…${a.slice(-5)}` : '—';
 const number = value => new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 2}).format(value || 0);
 const when = ts => ts ? new Date(ts * 1000).toLocaleString('vi-VN') : '—';
@@ -61,13 +62,23 @@ document.querySelectorAll('.filters button').forEach(button => button.onclick = 
   button.classList.add('active'); state.filter = button.dataset.filter; renderAlerts();
 });
 
-Promise.all([
+function applyDataset(dataset, label) {
+  Object.assign(state, dataset);
+  document.querySelector('#source-label').textContent = label;
+  renderKpis(); renderAlerts(); renderGraph();
+  if (state.alerts[0]) showNode(state.alerts[0].address);
+  else document.querySelector('#node-detail').textContent = 'Lượt này không có cảnh báo trên ngưỡng hiển thị.';
+}
+
+async function loadDemo() {
+const request = ++datasetRequest;
+const [graph, alerts, metrics, source, scenario] = await Promise.all([
   getJson('/api/graph', {nodes: [], edges: []}), getJson('/api/alerts', []),
   getJson('/api/metrics', {}), getJson('/api/source', null), getJson('/api/scenario', null)
-]).then(([graph, alerts, metrics, source, scenario]) => {
-  Object.assign(state, {graph, alerts, metrics});
-  document.querySelector('#source-label').textContent = source ? `Mainnet · block ${source.from_block}–${source.to_block}` : scenario ? `ABM · seed ${scenario.seed}` : 'Chưa có artifact';
-  renderKpis(); renderAlerts(); renderGraph();
-  if (alerts[0]) showNode(alerts[0].address);
-});
+]);
+  if (request !== datasetRequest) return;
+  applyDataset({graph, alerts, metrics}, source?.from_block != null ? `Mainnet · block ${source.from_block}–${source.to_block}` : scenario?.seed != null ? `ABM · seed ${scenario.seed}` : 'Chưa có dữ liệu demo');
+  document.querySelector('#selected-run-title').textContent = 'Demo hiện tại';
+  document.querySelector('#selected-run-description').textContent = 'Graph được rút gọn để hiển thị; số liệu tính trên toàn bộ ví quan sát. Mức cảnh báo cao bắt đầu từ 70 điểm.';
+}
 

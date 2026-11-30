@@ -73,6 +73,14 @@ python -m unittest discover -s tests -v
 
 ## Đánh giá nhiều seed và tái lập offline
 
+Có thể chạy trực tiếp từ dashboard local: mở **Chạy nhiều lượt, so sánh kết quả**, nhập số tác tử/bước, seed chọn ngưỡng, seed đánh giá và các mức cường độ rồi bấm **Chạy thí nghiệm**. Mặc định là 21 lượt (2 seed chọn ngưỡng + 5 seed đánh giá) × 3 cường độ. Hai tập seed phải tách biệt. Không cần RPC, ví hoặc private key.
+
+Dashboard lưu mỗi thí nghiệm trong `data/results/experiments/<id>/` (bỏ qua trong Git), cho chọn lại lịch sử sau khi tải lại trang hoặc khởi động lại server. Biểu đồ so sánh amount, fan-in/out và bộ luật trên tập đánh giá; bảng hiển thị từng lượt, confusion matrix và metrics. Bấm **Xem graph** để xem dữ liệu đúng lượt; bấm **Xem lại demo hiện tại** để quay về dữ liệu demo. Báo cáo JSON tải về chứa cấu hình/ngưỡng và toàn bộ kết quả. Thực nghiệm không ghi đè artifact demo.
+
+Trung bình/độ lệch chuẩn chỉ mô tả các lượt đã chạy; cùng seed được dùng ở nhiều cường độ nên không coi tất cả lượt là mẫu độc lập. Mức severity trên graph vẫn cố định (medium từ 40, high từ 70), khác ngưỡng phân loại chọn trong thực nghiệm. Số liệu tổng hợp chưa chứng minh hiệu quả phát hiện vi phạm trên Mainnet. Lịch sử dashboard chỉ liệt kê thí nghiệm tạo qua giao diện, không tự nhập các thư mục output CLI có sẵn.
+
+Giao diện xử lý tối đa 20 seed mỗi tập, 5 cường độ, 100 lượt, 1.000 tác tử, 200 bước và ngân sách 2 triệu tác tử × bước × lượt; mỗi server chạy một thí nghiệm tại một thời điểm. Dùng CLI dưới đây cho nghiên cứu lớn hơn. Dashboard mặc định chỉ phục vụ tại `127.0.0.1`.
+
 ```powershell
 python scripts/evaluate_simulation.py run --calibration-seeds 101 102 --evaluation-seeds 201 202 --intensities 0 0.55 1 --agents 120 --steps 24 --output data/results/consistency-small
 python scripts/evaluate_simulation.py snapshot --csv data/results/consistency-small/006-evaluation-seed-201-a-0.0/transfers.csv --manifest data/results/consistency-small/006-evaluation-seed-201-a-0.0/manifest.json --output data/results/consistency-small/snapshot-check.json
