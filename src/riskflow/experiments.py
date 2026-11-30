@@ -26,14 +26,32 @@ METRICS = ("precision", "recall", "f1", "false_positive_rate")
 
 
 def code_version() -> dict:
-    root = Path(__file__).resolve().parents[2]
-    revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True)
-    status = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True)
+    package = Path(__file__).resolve().parent
+    root = package.parent.parent
+    source_checkout = package.parent.name == "src" and (root / "pyproject.toml").is_file()
+    revision, dirty = "unknown", None
+    if source_checkout:
+        try:
+            commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True)
+            status = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True)
+        except OSError:
+            pass  # Git metadata is optional, including for downloaded source archives.
+        else:
+            if commit.returncode == 0:
+                revision = commit.stdout.strip() or "unknown"
+            if status.returncode == 0:
+                dirty = bool(status.stdout)
+    # Hash the actual package in both src/ and site-packages installations.
+    # Canonical names preserve existing checkout hashes; scripts ship only in source.
+    sources = [(f"src/riskflow/{path.relative_to(package).as_posix()}", path)
+               for path in package.rglob("*.py")]
+    if source_checkout:
+        sources.extend((f"scripts/{path.name}", path) for path in (root / "scripts").glob("*.py"))
     digest = sha256()
-    for path in sorted([*root.joinpath("src").rglob("*.py"), *root.joinpath("scripts").glob("*.py")]):
-        digest.update(path.relative_to(root).as_posix().encode())
+    for name, path in sorted(sources):
+        digest.update(name.encode())
         digest.update(path.read_bytes())
-    return {"revision": revision.stdout.strip() or "unknown", "dirty": bool(status.stdout),
+    return {"revision": revision, "dirty": dirty,
             "python_source_sha256": digest.hexdigest(), "python": platform.python_version()}
 
 
