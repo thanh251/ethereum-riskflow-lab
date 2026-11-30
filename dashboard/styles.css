@@ -83,6 +83,13 @@ button:disabled { opacity: .6; cursor: wait; }
 .run-table th, .run-table td { white-space: nowrap; }
 .selected-run { background: #e8f0f5; }
 [hidden] { display: none !important; }
+.assessment-grid { display: grid; gap: 14px; margin: 16px 0 24px; }
+.assessment-card { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #f8fafc; }
+.assessment-card h4 { margin: 0 0 10px; font-size: 17px; }
+.assessment-card p:last-child { margin-bottom: 0; }
+.run-table .run-comment { min-width: 230px; max-width: 350px; white-space: normal; }
+.run-comment summary { cursor: pointer; color: var(--blue); font-weight: 600; }
+.run-comment p { margin: 12px 0 0; }
 @media (max-width: 900px) { .experiment-layout { grid-template-columns: 1fr; } .history-panel { border-left: 0; border-top: 1px solid var(--line); padding: 20px 0 0; } }
 @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } .layout { grid-template-columns: 1fr; } header { align-items: flex-start; gap: 20px; } }
 @media (max-width: 560px) { header { flex-direction: column; } .kpi-grid { grid-template-columns: 1fr; } main { padding-inline: 12px; } }

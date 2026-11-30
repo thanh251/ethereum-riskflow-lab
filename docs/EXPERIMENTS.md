@@ -37,6 +37,12 @@ Có thể sử dụng bộ chạy này qua dashboard: nhập hai tập seed tác
 
 Mặc định UI dùng 5 seed evaluation × 3 cường độ, thay vì chỉ nhìn một demo. Đây là cấu hình khởi đầu, chưa phải kết quả mới được xác nhận trên Mainnet. Các bảng tham chiếu ở dưới vẫn thuộc lượt chạy đã ghi rõ phiên bản; không tự thay bằng kết quả hiện trên dashboard.
 
+Nhận xét tự động có ba cấp: từng lượt (đọc trực tiếp TP/FP/FN/TN và ngưỡng), từng cường độ (F1 trung bình/khoảng dao động, FPR trên các lượt có mẫu âm và thay đổi F1 trên seed ghép cặp), từng loại hành vi của lượt đang chọn. Nhận xét calibration luôn ghi rõ không phải đánh giá độc lập. Không có ví dương/âm hoặc không có cảnh báo thì recall/FPR/precision tương ứng chưa xác định về mặt diễn giải, dù bộ tính metrics giữ quy ước trả 0 cho mẫu số 0.
+
+`by_behavior` tách các vai trò nhãn cuối cùng thành disperse/consolidate/relay/adaptive và normal. Với nhóm dương lưu total/detected/missed/recall; nhóm normal lưu total/false_positives/false_positive_rate. Chỉ tính universe ví quan sát, tỷ lệ nhóm trống là null. Các nhóm dương không chồng lấn nên tổng detected/missed bằng TP/FN; cảnh báo nhầm nhóm normal bằng FP. Đây là đánh giá phát hiện nhị phân theo nhóm nhãn, không đo khả năng dự đoán loại hành vi. Một ví thực hiện nhiều vai trò vẫn chỉ thuộc vai trò nhãn cuối cùng.
+
+Lịch sử trước tính năng này không bị ghi đè hoặc sửa số liệu. API mở từng lượt bổ sung `behavior_breakdown` từ dữ liệu CSV/manifest đã kiểm tra và `analysis_code` của phiên bản phân tích hiện tại. JSON xuất của thí nghiệm mới có `by_behavior`; JSON lịch sử cũ có thể chưa có trường này.
+
 ```powershell
 python scripts/evaluate_simulation.py run --calibration-seeds 101 102 --evaluation-seeds 201 202 --intensities 0 0.55 1 --agents 120 --steps 24 --output data/results/consistency-small
 python scripts/evaluate_simulation.py snapshot --csv data/results/consistency-small/006-evaluation-seed-201-a-0.0/transfers.csv --manifest data/results/consistency-small/006-evaluation-seed-201-a-0.0/manifest.json --output data/results/consistency-small/snapshot-check.json

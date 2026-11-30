@@ -7,6 +7,7 @@ const average = values => values.reduce((sum, value) => sum + value, 0) / values
 const spread = values => Math.sqrt(average(values.map(value => (value - average(values)) ** 2)));
 let activeExperiment = null;
 let selectedRunIndex = null;
+let selectedDataset = null;
 let experimentRequest = 0;
 
 async function api(path, options) {
@@ -63,6 +64,8 @@ async function loadExperiment(identifier) {
   if (request !== experimentRequest) return;
   activeExperiment = experiment;
   selectedRunIndex = null;
+  selectedDataset = null;
+  $('#run-assessment').hidden = true;
   $('#experiment-results').hidden = false;
   $('#download-report').href = `/api/experiments/${identifier}`;
   const cfg = experiment.configuration;
@@ -118,7 +121,21 @@ function renderComparison() {
   const best = Object.keys(metrics).filter(name => Math.abs(metrics[name].f1 - bestF1) < 1e-10);
   const cfg = activeExperiment.configuration;
   const rulesF1 = rows.map(row => row.result.detectors.rules.f1);
-  $('#experiment-conclusion').textContent = `${best.map(name => detectorNames[name]).join(' và ')} có F1 trung bình cao nhất trong thí nghiệm này (${percent(bestF1)}). F1 bộ luật dao động ${percent(Math.min(...rulesF1))}–${percent(Math.max(...rulesF1))}. Kết quả gộp ${cfg.evaluation_seeds.length} seed đánh giá ở ${cfg.intensities.length} mức cường độ; các mức dùng lại cùng seed, không phải các mẫu độc lập hoàn toàn. Đây là mô tả dữ liệu mô phỏng, chưa chứng minh khác biệt có ý nghĩa thống kê hay hiệu quả phát hiện vi phạm trên Mainnet. Độ lệch chuẩn không phải khoảng tin cậy.`;
+  const hasPositive = rows.some(row => row.result.observed_positive_wallets > 0);
+  $('#experiment-conclusion').textContent = `${hasPositive ? `${best.map(name => detectorNames[name]).join(' và ')} có F1 trung bình cao nhất trong thí nghiệm này (${percent(bestF1)}). F1 bộ luật dao động ${percent(Math.min(...rulesF1))}–${percent(Math.max(...rulesF1))}.` : 'Không có ví nhãn rủi ro trong tập đánh giá; chưa thể so sánh hiệu quả phát hiện.'} Kết quả gộp ${cfg.evaluation_seeds.length} seed đánh giá ở ${cfg.intensities.length} mức cường độ; các mức dùng lại cùng seed, không phải các mẫu độc lập hoàn toàn. Đây là mô tả dữ liệu mô phỏng, chưa chứng minh khác biệt có ý nghĩa thống kê hay hiệu quả phát hiện vi phạm trên Mainnet. Độ lệch chuẩn không phải khoảng tin cậy.`;
+  $('#intensity-conclusions').replaceChildren(...intensities.map((intensity, index) => {
+    const card = document.createElement('article');
+    card.className = 'assessment-card';
+    const title = document.createElement('h4');
+    title.textContent = `Cường độ ${intensity}`;
+    card.append(title);
+    Object.keys(detectorNames).forEach(detector => {
+      const paragraph = document.createElement('p');
+      paragraph.textContent = intensityAssessment(rows, intensity, detector, intensities[index - 1]);
+      card.append(paragraph);
+    });
+    return card;
+  }));
 }
 
 function renderRuns() {
@@ -127,7 +144,7 @@ function renderRuns() {
   $('#experiment-runs').innerHTML = activeExperiment.report.runs.map((row, index) => {
     if (split !== 'all' && row.split !== split) return '';
     const metrics = row.result.detectors[detector];
-    return `<tr data-run="${index}" class="${index === selectedRunIndex ? 'selected-run' : ''}"><td>${index + 1}</td><td>${row.split === 'evaluation' ? 'Đánh giá' : 'Chọn ngưỡng'}</td><td>${row.config.seed}</td><td>${row.config.adaptive_intensity}</td><td>${row.result.dataset.transfer_count}</td><td>${['tp','fp','fn','tn'].map(key => metrics[key]).join(' / ')}</td>${Object.keys(metricNames).map(key => `<td>${percent(metrics[key])}</td>`).join('')}<td><button type="button" data-run="${index}" aria-label="Xem graph lượt ${index + 1}">Xem graph</button></td></tr>`;
+    return `<tr data-run="${index}" class="${index === selectedRunIndex ? 'selected-run' : ''}"><td>${index + 1}</td><td>${row.split === 'evaluation' ? 'Đánh giá' : 'Chọn ngưỡng'}</td><td>${row.config.seed}</td><td>${row.config.adaptive_intensity}</td><td>${row.result.dataset.transfer_count}</td><td>${['tp','fp','fn','tn'].map(key => metrics[key]).join(' / ')}</td>${Object.keys(metricNames).map(key => `<td>${percent(metrics[key])}</td>`).join('')}<td class="run-comment"><details><summary>Đọc nhận xét lượt ${index + 1}</summary><p>${runAssessment(row, detector)}</p></details></td><td><button type="button" data-run="${index}" aria-label="Xem graph lượt ${index + 1}">Xem graph</button></td></tr>`;
   }).join('');
   $('#experiment-runs').querySelectorAll('button').forEach(button => button.onclick = () => selectRun(Number(button.dataset.run)).then(() => $('#selected-run-title').scrollIntoView({behavior: 'smooth'})).catch(showError));
 }
@@ -139,10 +156,22 @@ async function selectRun(index) {
   if (request !== datasetRequest || activeExperiment !== experiment) return;
   const row = dataset.row;
   selectedRunIndex = index;
+  selectedDataset = dataset;
   applyDataset(dataset, `ABM · seed ${row.config.seed} · cường độ ${row.config.adaptive_intensity}`);
   $('#selected-run-title').textContent = `Lượt ${index + 1} · ${row.split === 'evaluation' ? 'Đánh giá' : 'Chọn ngưỡng'} · seed ${row.config.seed}`;
   $('#selected-run-description').textContent = `Cường độ ${row.config.adaptive_intensity}; ${row.result.observed_wallets}/${row.result.created_agents} ví được quan sát. Ngưỡng phân loại bộ luật của thí nghiệm: ${row.result.detectors.rules.threshold}. Mức high trên graph vẫn từ 70 điểm, medium từ 40; đây là mức hiển thị, khác ngưỡng phân loại đã chọn.`;
   $('#experiment-runs').querySelectorAll('tr').forEach(tr => tr.classList.toggle('selected-run', Number(tr.dataset.run) === index));
+  renderRunAssessment();
+}
+
+function renderRunAssessment() {
+  if (!selectedDataset) return;
+  const detector = $('#run-detector').value;
+  $('#run-assessment').hidden = false;
+  $('#run-conclusion').textContent = runAssessment(selectedDataset.row, detector);
+  $('#assessment-title').textContent = `Nhận xét lượt ${selectedRunIndex + 1} · ${detectorNames[detector]}`;
+  const names = {disperse: 'Phân tán tiền', consolidate: 'Gom tiền', relay: 'Chuyển tiếp', adaptive: 'Adaptive', normal: 'Bình thường / thanh toán hợp lệ'};
+  $('#behavior-conclusions').innerHTML = Object.entries(selectedDataset.behavior_breakdown[detector]).map(([role, counts]) => `<tr><th scope="row">${names[role]}</th><td>${counts.total}</td><td>${role === 'normal' ? counts.false_positives : counts.detected}</td><td>${role === 'normal' ? '—' : counts.missed}</td><td>${behaviorAssessment(role, counts)}</td></tr>`).join('');
 }
 
 function showError(error) {
@@ -168,9 +197,11 @@ $('#experiment-form').addEventListener('submit', async event => {
 $('#experiment-history').onchange = event => { if (event.target.value) loadExperiment(event.target.value).catch(showError); };
 $('#chart-metric').onchange = renderComparison;
 $('#run-split').onchange = renderRuns;
-$('#run-detector').onchange = renderRuns;
+$('#run-detector').onchange = () => { renderRuns(); renderRunAssessment(); };
 $('#show-demo').onclick = () => loadDemo().then(() => {
   selectedRunIndex = null;
+  selectedDataset = null;
+  $('#run-assessment').hidden = true;
   $('#experiment-runs').querySelectorAll('tr').forEach(tr => tr.classList.remove('selected-run'));
   $('#selected-run-title').scrollIntoView({behavior: 'smooth'});
 }).catch(showError);

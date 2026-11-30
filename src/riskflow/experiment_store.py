@@ -6,8 +6,9 @@ import re
 from threading import Lock
 from uuid import uuid4
 
-from .abm import SimulationConfig
-from .experiments import detector_scores, run_experiment
+from .abm import SimulationConfig, labels_from_transfers
+from .experiments import code_version, detector_scores, run_experiment
+from .metrics import behavior_detection
 from .risk import RiskThresholds, score_graph
 from .storage import file_sha256, read_json, read_transfers
 
@@ -102,8 +103,16 @@ class ExperimentStore:
         csv_path = folder / "transfers.csv"
         if file_sha256(csv_path) != manifest["sha256"]:
             raise ValueError("Dữ liệu lượt mô phỏng không khớp checksum đã lưu.")
-        graph, _ = detector_scores(read_transfers(csv_path), manifest["seed_addresses"],
+        transfers = read_transfers(csv_path)
+        labels = labels_from_transfers(transfers, manifest["labels"])
+        if labels != manifest["labels"]:
+            raise ValueError("Nhãn ví không khớp các giao dịch trong kịch bản.")
+        graph, scores = detector_scores(transfers, manifest["seed_addresses"],
                                    manifest["fast_window_seconds"], RiskThresholds(**manifest["rule_thresholds"]))
+        breakdown = {name: behavior_detection(
+            {address for address, value in values.items() if value >= manifest["thresholds"][name]},
+            labels, set(graph.nodes)) for name, values in scores.items()}
         return {"graph": graph.to_dict(), "alerts": [alert.to_dict() for alert in score_graph(graph.nodes.values())],
+                "behavior_breakdown": breakdown, "analysis_code": code_version(),
                 "metrics": {**row["result"]["dataset"], "detection": row["result"]["detectors"]["rules"]},
                 "row": row}

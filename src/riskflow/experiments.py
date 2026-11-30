@@ -12,7 +12,7 @@ import subprocess
 
 from .abm import SimulationConfig, labels_from_transfers, risk_ground_truth, simulate
 from .graph import build_graph
-from .metrics import classification_metrics, dataset_metrics
+from .metrics import behavior_detection, classification_metrics, dataset_metrics
 from .risk import RiskThresholds, score_node
 from .storage import file_sha256, read_json, read_transfers, write_json, write_transfers
 
@@ -79,7 +79,9 @@ def evaluate(transfers, labels, thresholds, seed_addresses=(), fast_window_secon
         "created_agents": len(labels), "observed_wallets": len(universe),
         "observed_positive_wallets": len(truth),
         "detectors": {
-            name: {"threshold": thresholds[name], **classification_metrics(
+            name: {"threshold": thresholds[name], "by_behavior": behavior_detection(
+                {a for a, value in values.items() if value >= thresholds[name]}, labels, universe),
+                **classification_metrics(
                 {a for a, value in values.items() if value >= thresholds[name]}, truth, universe)}
             for name, values in scores.items()
         },

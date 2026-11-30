@@ -57,12 +57,22 @@
       <p class="hint">Cột là trung bình trên các seed đánh giá; vạch thể hiện ± độ lệch chuẩn quần thể, giới hạn hiển thị 0–100%. FPR càng thấp càng tốt; các chỉ số còn lại càng cao càng tốt.</p>
       <div class="table-wrap"><table><caption>Trung bình ± độ lệch chuẩn trên toàn bộ lượt đánh giá</caption><thead><tr><th>Bộ phát hiện</th><th>Precision</th><th>Recall</th><th>F1</th><th>FPR</th></tr></thead><tbody id="aggregate-metrics"></tbody></table></div>
       <p id="experiment-conclusion" class="conclusion"></p>
+      <h3>Nhận xét riêng theo cường độ</h3>
+      <div id="intensity-conclusions" class="assessment-grid"></div>
       <div class="chart-toolbar"><h3>Từng lượt mô phỏng</h3><label>Tập dữ liệu <select id="run-split"><option value="evaluation">Đánh giá</option><option value="calibration">Chọn ngưỡng</option><option value="all">Tất cả</option></select></label><label>Bộ phát hiện <select id="run-detector"><option value="rules">Bộ luật</option><option value="fan">Fan-in/out</option><option value="amount">Amount</option></select></label></div>
       <p class="hint">Bấm “Xem graph” để xem đồ thị và cảnh báo của đúng lượt đó ở bên dưới. Graph luôn hiển thị điểm bộ luật; bảng có thể so sánh baseline khác.</p>
-      <div class="table-wrap run-table"><table><thead><tr><th>Lượt</th><th>Tập</th><th>Seed</th><th>Cường độ</th><th>Giao dịch</th><th>TP / FP / FN / TN</th><th>Precision</th><th>Recall</th><th>F1</th><th>FPR</th><th>Chi tiết</th></tr></thead><tbody id="experiment-runs"></tbody></table></div>
+      <div class="table-wrap run-table"><table><thead><tr><th>Lượt</th><th>Tập</th><th>Seed</th><th>Cường độ</th><th>Giao dịch</th><th>TP / FP / FN / TN</th><th>Precision</th><th>Recall</th><th>F1</th><th>FPR</th><th>Nhận xét riêng</th><th>Chi tiết</th></tr></thead><tbody id="experiment-runs"></tbody></table></div>
     </section>
 
     <section aria-labelledby="selected-run-title"><h2 id="selected-run-title">Demo hiện tại</h2><p id="selected-run-description" class="hint"></p></section>
+    <section id="run-assessment" class="panel experiment-panel" hidden aria-labelledby="assessment-title">
+      <h3 id="assessment-title">Nhận xét lượt đang chọn</h3>
+      <p id="run-conclusion" class="conclusion" aria-live="polite"></p>
+      <h3>Phát hiện theo loại hành vi</h3>
+      <p class="hint">Chỉ tính ví có giao dịch. Nhóm dựa trên vai trò nhãn cuối cùng của ví trong mô phỏng; không phải bộ phân loại đa lớp. Nhóm bình thường bao gồm thanh toán hợp lệ. Kết quả theo bộ phát hiện đang chọn trong bảng.</p>
+      <div class="table-wrap"><table><thead><tr><th>Vai trò mô phỏng</th><th>Ví quan sát</th><th>Phát hiện / cảnh báo nhầm</th><th>Bỏ sót</th><th>Nhận xét</th></tr></thead><tbody id="behavior-conclusions"></tbody></table></div>
+      <p class="hint">Phân tích hành vi được tính lại từ CSV/nhãn đã kiểm tra, theo ngưỡng lưu và mã hiện tại; không sửa báo cáo lịch sử. Nhận xét mô tả kết quả kịch bản này, không kết luận ví vi phạm pháp luật.</p>
+    </section>
     <section id="kpis" class="kpi-grid"></section>
 
     <section class="layout">
@@ -102,7 +112,8 @@
 
   <footer>Ethereum RiskFlow Lab · Prototype for research and education</footer>
   <script src="app.js?v=multi-run-1"></script>
-  <script src="experiments.js?v=multi-run-1"></script>
+  <script src="assessments.js?v=case-insights-1"></script>
+  <script src="experiments.js?v=case-insights-1"></script>
 </body>
 </html>
 

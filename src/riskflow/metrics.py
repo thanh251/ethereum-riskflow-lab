@@ -5,6 +5,22 @@ from statistics import median
 from .models import Alert, Transfer
 
 
+def behavior_detection(predicted: set[str], labels: dict[str, str], universe: set[str]) -> dict:
+    """Binary detection recall by final scenario role, not multiclass accuracy."""
+    predicted = predicted & universe
+    result = {}
+    for role in ("disperse", "consolidate", "relay", "adaptive", "normal"):
+        wallets = {address for address in universe if labels.get(address) == role}
+        flagged = len(wallets & predicted)
+        if role == "normal":
+            result[role] = {"total": len(wallets), "false_positives": flagged,
+                            "false_positive_rate": round(flagged / len(wallets), 4) if wallets else None}
+        else:
+            result[role] = {"total": len(wallets), "detected": flagged, "missed": len(wallets) - flagged,
+                            "recall": round(flagged / len(wallets), 4) if wallets else None}
+    return result
+
+
 def detection_metrics(alerts: list[Alert], truth: set[str], universe: set[str], threshold: int = 40) -> dict:
     predicted = {alert.address for alert in alerts if alert.score >= threshold}
     return {"threshold": threshold, **classification_metrics(predicted, truth, universe)}
